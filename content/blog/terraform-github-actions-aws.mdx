@@ -1,0 +1,87 @@
+---
+title: "Automating AWS Infrastructure with Terraform & GitHub Actions"
+date: "2026-11-20"
+summary: "A beginner-friendly walkthrough of provisioning an EC2 instance with Terraform and planning changes automatically on every pull request."
+tags: ["AWS", "Terraform", "CI/CD", "GitHub Actions"]
+published: true
+---
+
+Clicking through the AWS console works once. The second time, you forget a setting. This post shows the workflow I use in my lab: describe infrastructure in Terraform, then let GitHub Actions run `terraform plan` on every pull request.
+
+<Callout title="Scope" type="note">
+This is a learning-lab setup (one EC2 instance, local state). For teams, add a remote backend with locking before anything else.
+</Callout>
+
+## Describe the server in code
+
+```hcl title="main.tf"
+terraform {
+  required_providers {
+    aws = { source = "hashicorp/aws", version = "~> 5.0" }
+  }
+}
+
+provider "aws" {
+  region = "ap-south-1"
+}
+
+resource "aws_instance" "lab" {
+  ami           = var.ami_id
+  instance_type = "t3.micro"
+
+  tags = {
+    Name      = "devops-lab"
+    ManagedBy = "terraform"
+  }
+}
+```
+
+Run it locally first:
+
+```bash
+terraform init
+terraform fmt -check
+terraform validate
+terraform plan -out tfplan
+```
+
+## Plan on every pull request
+
+```yaml title=".github/workflows/terraform.yml"
+name: terraform-plan
+on:
+  pull_request:
+    paths: ["**.tf"]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ap-south-1
+      - run: terraform init
+      - run: terraform validate
+      - run: terraform plan -no-color
+```
+
+## Use OIDC, not long-lived keys
+
+The workflow above assumes an IAM role through GitHub's OIDC provider, so there are no access keys stored in repository secrets. Scope that role to the minimum your plan needs.
+
+<Callout title="Why plan-only on pull requests?" type="tip">
+Reviewers see exactly what will change before merge. Apply from the main branch only, ideally behind an approval step.
+</Callout>
+
+## What I'd add next
+
+- Remote state in S3 with locking
+- `tflint` and a security scanner in the same workflow
+- Separate roles for plan (read-only) and apply

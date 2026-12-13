@@ -1,0 +1,60 @@
+---
+title: "Reducing Alert Fatigue: Getting Started with AIOps & Prometheus"
+date: "2026-12-05"
+summary: "Why noisy alerts hurt, how to tighten Prometheus rules first, and where anomaly detection can help."
+tags: ["AIOps", "Prometheus", "Observability", "Python"]
+published: true
+---
+
+When every alert pages you, none of them mean anything. Alert fatigue is a monitoring problem before it is a machine learning problem, so start with the basics.
+
+## Fix the rules before adding ML
+
+Alert on symptoms users feel, and require the condition to hold for a while:
+
+```yaml title="alerts.yml"
+groups:
+  - name: api
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(http_requests_total[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "5xx error rate above 5% for 10 minutes"
+```
+
+<Callout title="Rule of thumb" type="tip">
+If an alert has no clear action for the person who gets it, make it a dashboard panel or a ticket instead of a page.
+</Callout>
+
+## Where anomaly detection fits
+
+Static thresholds struggle with seasonal traffic. A simple statistical baseline is a good first experiment, and Prometheus exposes the data over its HTTP API:
+
+```python title="zscore.py"
+import requests, statistics
+
+PROM = "http://localhost:9090/api/v1/query_range"
+params = {
+    "query": "sum(rate(http_requests_total[5m]))",
+    "start": "2026-12-01T00:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "step": "5m",
+}
+values = [float(v[1]) for v in requests.get(PROM, params=params).json()["data"]["result"][0]["values"]]
+mean, sd = statistics.mean(values), statistics.pstdev(values)
+anomalies = [i for i, v in enumerate(values) if sd and abs(v - mean) / sd > 3]
+print(f"{len(anomalies)} anomalous points out of {len(values)}")
+```
+
+This is deliberately naive: it ignores seasonality. That limitation is the point of the experiment.
+
+## Things I'm still learning
+
+- Grouping and inhibiting related alerts in Alertmanager
+- Seasonality-aware baselines
+- Measuring whether changes actually reduced pages
