@@ -8,11 +8,11 @@ export const site = {
   bio: "I'm a Computer Science graduate based in Nagpur, India, building hands-on skills in cloud infrastructure, containers and automation. I learn by provisioning real things on AWS, writing Terraform and Ansible, and documenting what I figure out. Right now I'm exploring AIOps: using machine learning to detect anomalies, cut alert noise and speed up incident response.",
   location: "Nagpur, India",
   focus: "Cloud & AIOps",
-  email: process.env.NEXT_PUBLIC_EMAIL ?? "you@example.com", // TODO: set NEXT_PUBLIC_EMAIL
+  email: process.env.NEXT_PUBLIC_EMAIL ?? "sarthakmeshram7385@gmail.com", // TODO: set NEXT_PUBLIC_EMAIL
   links: {
     github: "https://github.com/SarthakMeshram",
-    x: "https://x.com", // TODO: add your handle
-    linkedin: "https://linkedin.com", // TODO: add your profile URL
+    x: "https://x.com/SarthakM7385", // TODO: add your handle
+    linkedin: "https://www.linkedin.com/in/sarthakmeshram73/", // TODO: add your profile URL
   },
 };
 
